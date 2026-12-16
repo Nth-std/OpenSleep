@@ -1,0 +1,300 @@
+import SwiftUI
+import CoreGraphics
+
+@discardableResult
+func shell(_ command: String, admin: Bool = false) -> String? {
+    let esc = command.replacingOccurrences(of: "\\", with: "\\\\")
+        .replacingOccurrences(of: "\"", with: "\\\"")
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    p.arguments = ["-e", admin
+        ? "do shell script \"\(esc)\" with administrator privileges"
+        : "do shell script \"\(esc)\""]
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    p.standardError = pipe
+    do { try p.run() } catch { return nil }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return p.terminationStatus == 0 ? String(data: data, encoding: .utf8) : nil
+}
+
+func sleepDisabled() -> Bool {
+    shell("ioreg -r -c IOPMrootDomain")?.contains(#"SleepDisabled" = Yes"#) ?? false
+}
+
+enum PM {
+    static let sudoRule = "%admin ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -a disablesleep 0\n"
+
+    // true, если pmset уже можно запускать через sudo без пароля
+    static var passwordless: Bool {
+        guard let list = shell("sudo -n -l") else { return false }
+        return list.contains("disablesleep")
+    }
+
+    // Одноразовая установка правила NOPASSWD (спрашивает пароль один раз)
+    static func ensurePasswordless() -> Bool {
+        if passwordless { return true }
+        let tmp = "/tmp/opensleep.sudoers"
+        guard let data = sudoRule.data(using: .utf8),
+              (try? data.write(to: URL(fileURLWithPath: tmp))) != nil else { return false }
+        let cmd = "visudo -cf \(tmp) >/dev/null && cp \(tmp) /etc/sudoers.d/opensleep && chmod 440 /etc/sudoers.d/opensleep && rm \(tmp)"
+        return shell(cmd, admin: true) != nil && passwordless
+    }
+
+    static func set(_ disable: Int) -> Bool {
+        shell("sudo -n /usr/bin/pmset -a disablesleep \(disable)") != nil
+    }
+    // ON: не спать + слежение за крышкой (яркость 0 при закрытии, возврат при открытии)
+    static func enableMode() -> Bool {
+        guard set(1) else { return false }
+        LidWatcher.shared.start()
+        return true
+    }
+
+    // OFF: вернуть яркость и обычный сон
+    static func disableMode() -> Bool {
+        LidWatcher.shared.stop()
+        return set(0)
+}
+}
+final class LidWatcher {
+    static let shared = LidWatcher()
+    private var timer: DispatchSourceTimer?
+    private var saved: ([CGGammaValue], [CGGammaValue], [CGGammaValue], Int)?
+
+    private init() {
+        dlog("init: gamma watcher ready")
+    }
+
+    private func lidClosed() -> Bool {
+        shell("ioreg -r -c IOPMrootDomain")?.contains(#"AppleClamshellState" = Yes"#) ?? false
+    }
+
+    private func dlog(_ s: String) {
+        let line = "\(Date()) \(s)\n"
+        if let fh = FileHandle(forWritingAtPath: "/tmp/opensleep.log") {
+            fh.seekToEndOfFile(); fh.write(line.data(using: .utf8)!); fh.closeFile()
+        } else {
+            try? line.write(toFile: "/tmp/opensleep.log", atomically: false, encoding: .utf8)
+        }
+    }
+
+    private func tick() {
+        let id = CGMainDisplayID()
+        let closed = lidClosed()
+        if closed {
+            guard saved == nil else { return }
+            var r = [CGGammaValue](repeating: 0, count: 256)
+            var g = r, b = r
+            var cnt: UInt32 = 0
+            CGGetDisplayTransferByTable(id, 256, &r, &g, &b, &cnt)
+            var z = [CGGammaValue](repeating: 0.002, count: 256)
+            CGSetDisplayTransferByTable(id, 256, &z, &z, &z)
+            saved = (r, g, b, Int(cnt))
+            dlog("tick: closed → gamma off (n=\(cnt))")
+        } else if let s = saved {
+            var r = s.0, g = s.1, b = s.2
+            CGSetDisplayTransferByTable(id, UInt32(max(s.3, 1)), &r, &g, &b)
+            saved = nil
+            dlog("tick: open → gamma restore")
+        }
+    }
+
+    func start() {
+        dlog("start")
+        guard timer == nil else { return }
+        tick()
+        let t = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+        t.schedule(deadline: .now() + 2, repeating: 2)
+        t.setEventHandler { [weak self] in self?.tick() }
+        t.resume()
+        timer = t
+    }
+
+    func stop() {
+        dlog("stop")
+        timer?.cancel()
+        timer = nil
+        if let s = saved {
+            var r = s.0, g = s.1, b = s.2
+            CGSetDisplayTransferByTable(CGMainDisplayID(), UInt32(max(s.3, 1)), &r, &g, &b)
+            saved = nil
+            dlog("stop: gamma restore")
+        }
+    }
+}
+
+final class Model: ObservableObject {
+    @Published var on: Bool
+    @Published var busy = false
+    @Published var error: String?
+
+    init() { on = sleepDisabled() }
+
+    func toggle() {
+        busy = true
+        error = nil
+        DispatchQueue.global().async {
+            let target = !self.on
+            let ok = PM.ensurePasswordless() && (target ? PM.enableMode() : PM.disableMode())
+            DispatchQueue.main.async {
+                self.busy = false
+                if ok {
+                    self.on = target
+                } else {
+                    self.error = "Не удалось установить режим (нужны права администратора)"
+                }
+            }
+        }
+    }
+}
+
+struct ContentView: View {
+    @ObservedObject var m: Model
+    @AppStorage("showMenuBarIcon") var showIcon = true
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 8) {
+                Circle().fill(m.on ? Color.green : Color.gray).frame(width: 12, height: 12)
+                Text(m.on ? "АКТИВНО" : "НЕАКТИВНО")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Button {
+                m.toggle()
+            } label: {
+                Text(m.busy ? "…" : (m.on ? "ВЫКЛЮЧИТЬ" : "ВКЛЮЧИТЬ"))
+                    .font(.system(size: 22, weight: .bold))
+                    .frame(width: 190, height: 48)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(m.on ? .red : .green)
+            .disabled(m.busy)
+            Group {
+                if let e = m.error {
+                    Text(e).foregroundStyle(.red)
+                } else {
+                    Text(m.on
+                         ? "С закрытой крышкой Mac продолжит работать, дисплей выключится"
+                         : "Обычный режим: сон при закрытии крышки")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            Text("Возможен нагрев — не оставляйте включённым в чехле/сумке")
+                .font(.caption2).foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+            Divider()
+            Toggle("Значок в панели меню", isOn: $showIcon)
+                .font(.footnote)
+                .onChange(of: showIcon) { _, _ in
+                    (NSApp.delegate as? AppDelegate)?.updateStatusIcon()
+                }
+        }
+        .padding(24)
+        .frame(width: 340, height: 340)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var window: NSWindow?
+    private var statusItem: NSStatusItem?
+    let model = Model()
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        makeWindow()
+        updateStatusIcon()
+        if sleepDisabled() { LidWatcher.shared.start() }  // режим уже включён — запускаем слежение
+        UserDefaults.standard.addObserver(self, forKeyPath: "showMenuBarIcon", options: [], context: nil)
+    }
+
+    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+        if keyPath == "showMenuBarIcon" { updateStatusIcon() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        hideAll()
+        return .terminateCancel
+    }
+
+    private func hideAll() {
+        window?.orderOut(nil)
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    private func makeWindow() {
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 340),
+                         styleMask: [.titled, .closable, .miniaturizable],
+                         backing: .buffered, defer: false)
+        w.title = "OpenSleep"
+        w.isReleasedWhenClosed = false
+        w.delegate = self
+        w.contentView = NSHostingView(rootView: ContentView(m: model))
+        w.center()
+        window = w
+        showWindow()
+    }
+
+    func showWindow() {
+        alog("showWindow window=\(window != nil) visible=\(window?.isVisible ?? false)")
+        if window == nil { makeWindow(); return }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func alog(_ s: String) {
+        if let fh = FileHandle(forWritingAtPath: "/tmp/opensleep.log") {
+            fh.seekToEndOfFile(); fh.write("\(Date()) \(s)\n".data(using: .utf8)!); fh.closeFile()
+        } else {
+            try? "\(Date()) \(s)\n".write(toFile: "/tmp/opensleep.log", atomically: false, encoding: .utf8)
+        }
+    }
+
+    func updateStatusIcon() {
+        let show = UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true
+        alog("statusIcon show=\(show) exists=\(statusItem != nil)")
+        if show {
+            guard statusItem == nil else { return }
+            let si = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            if let b = si.button {
+                let img = Bundle.main.image(forResource: "menubar_moon")
+                    ?? NSImage(systemSymbolName: "moon", accessibilityDescription: "OpenSleep")
+                img?.isTemplate = true
+                img?.size = NSSize(width: 22, height: 22)
+                b.image = img
+                b.action = #selector(statusClicked)
+                b.target = self
+                b.toolTip = "OpenSleep"
+            }
+            statusItem = si
+        } else if let si = statusItem {
+            NSStatusBar.system.removeStatusItem(si)
+            statusItem = nil
+        }
+    }
+
+    @objc private func statusClicked() {
+        alog("moon clicked")
+        NSApp.setActivationPolicy(.regular)
+        showWindow()
+    }
+
+    // Крестик: спрятать окно, приложение продолжает работать в фоне
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        hideAll()
+        return false
+    }
+}
+
+@main
+struct OpenSleepApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+
+    var body: some Scene {
+        Settings { EmptyView() }
+    }
+}
