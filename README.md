@@ -47,6 +47,35 @@ sudo pmset -a disablesleep 0             # вернуть обычный сон 
 
 С закрытой крышкой MacBook охлаждается хуже. Не оставляйте включённое приложение надолго, если ноутбук лежит в чехле или на мягкой поверхности.
 
+## English
+
+**OpenSleep** — one button: your Mac won't sleep even with the lid closed, the screen just dims (no lock screen), and brightness returns when you open it.
+
+- One ON/OFF button; moon icon in the menu bar — click to show the window, ✕ / Cmd+Q hides the app while it keeps working in the background
+- No password needed after the first one (a NOPASSWD rule scoped to `pmset` is installed once)
+- The screen is dimmed via gamma tables; lid state is polled from `AppleClamshellState`; an idle-sleep assertion (`caffeinate`) keeps the system awake; the sleep setting self-heals if macOS resets it
+- Toggle the menu-bar icon in the window; mode and watcher survive app restarts
+
+### Install
+
+Download `OpenSleep.zip` from [Releases](../../releases), unzip and drag `OpenSleep.app` to Applications. First launch: right-click → Open (the app is unsigned). Press **ВКЛЮЧИТЬ** (Enable) and enter your admin password once — that's the last time.
+
+### Build
+
+```sh
+sh build.sh
+```
+
+### Uninstall
+
+```sh
+killall OpenSleep
+sudo rm /etc/sudoers.d/opensleep
+sudo pmset -a disablesleep 0
+```
+
+⚠️ A closed lid traps heat — don't leave the Mac running in a bag or on a soft surface.
+
 ## License
 
 [MIT](LICENSE)

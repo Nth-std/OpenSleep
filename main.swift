@@ -42,22 +42,44 @@ enum PM {
         return shell(cmd, admin: true) != nil && passwordless
     }
 
+    static var isOn = false
+    private static var caffeinateProc: Process?
+
+    // Ассерт "не спать по бездействию" (caffeinate) — на macOS 26 disablesleep покрывает только крышку
+    static func startKeepAlive() {
+        guard caffeinateProc == nil else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
+        p.arguments = ["-si"]
+        do { try p.run(); caffeinateProc = p } catch { caffeinateProc = nil }
+    }
+
+    static func stopKeepAlive() {
+        caffeinateProc?.terminate()
+        caffeinateProc = nil
+    }
+
     static func set(_ disable: Int) -> Bool {
         shell("sudo -n /usr/bin/pmset -a disablesleep \(disable)") != nil
     }
     // ON: не спать + слежение за крышкой (яркость 0 при закрытии, возврат при открытии)
     static func enableMode() -> Bool {
         guard set(1) else { return false }
+        isOn = true
+        startKeepAlive()
         LidWatcher.shared.start()
         return true
     }
 
     // OFF: вернуть яркость и обычный сон
     static func disableMode() -> Bool {
+        isOn = false
+        stopKeepAlive()
         LidWatcher.shared.stop()
         return set(0)
+    }
 }
-}
+
 final class LidWatcher {
     static let shared = LidWatcher()
     private var timer: DispatchSourceTimer?
@@ -67,8 +89,10 @@ final class LidWatcher {
         dlog("init: gamma watcher ready")
     }
 
-    private func lidClosed() -> Bool {
-        shell("ioreg -r -c IOPMrootDomain")?.contains(#"AppleClamshellState" = Yes"#) ?? false
+    private func query() -> (closed: Bool, sleepOff: Bool) {
+        let out = shell("ioreg -r -c IOPMrootDomain") ?? ""
+        return (out.contains(#"AppleClamshellState" = Yes"#),
+                out.contains(#"SleepDisabled" = Yes"#))
     }
 
     private func dlog(_ s: String) {
@@ -82,8 +106,12 @@ final class LidWatcher {
 
     private func tick() {
         let id = CGMainDisplayID()
-        let closed = lidClosed()
-        if closed {
+        let st = query()
+        if PM.isOn && !st.sleepOff {
+            _ = PM.set(1)
+            dlog("tick: disablesleep сброшен системой → восстановил")
+        }
+        if st.closed {
             guard saved == nil else { return }
             var r = [CGGammaValue](repeating: 0, count: 256)
             var g = r, b = r
@@ -206,7 +234,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         makeWindow()
         updateStatusIcon()
-        if sleepDisabled() { LidWatcher.shared.start() }  // режим уже включён — запускаем слежение
+        if sleepDisabled() {  // режим уже включён — продолжаем слежение и keep-alive
+            PM.isOn = true
+            PM.startKeepAlive()
+            LidWatcher.shared.start()
+        }
         UserDefaults.standard.addObserver(self, forKeyPath: "showMenuBarIcon", options: [], context: nil)
     }
 
