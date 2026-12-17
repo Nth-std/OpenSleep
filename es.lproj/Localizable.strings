@@ -1,0 +1,9 @@
+"status.on" = "ACTIVO";
+"status.off" = "INACTIVO";
+"button.on" = "ENCENDER";
+"button.off" = "APAGAR";
+"hint.on" = "Con la tapa cerrada, el Mac sigue funcionando y la pantalla se apaga";
+"hint.off" = "Modo normal: se suspende al cerrar la tapa";
+"warn" = "Puede calentarse: no lo dejes encendido dentro de un estuche o bolso";
+"toggle.menubar" = "Icono en la barra de menús";
+"error" = "No se pudo establecer el modo (se requieren permisos de administrador)";

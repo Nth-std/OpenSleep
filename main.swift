@@ -2,6 +2,8 @@ import SwiftUI
 import CoreGraphics
 
 @discardableResult
+func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
+
 func shell(_ command: String, admin: Bool = false) -> String? {
     let esc = command.replacingOccurrences(of: "\\", with: "\\\\")
         .replacingOccurrences(of: "\"", with: "\\\"")
@@ -171,7 +173,7 @@ final class Model: ObservableObject {
                 if ok {
                     self.on = target
                 } else {
-                    self.error = "Не удалось установить режим (нужны права администратора)"
+                    self.error = L("error")
                 }
             }
         }
@@ -186,13 +188,13 @@ struct ContentView: View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
                 Circle().fill(m.on ? Color.green : Color.gray).frame(width: 12, height: 12)
-                Text(m.on ? "АКТИВНО" : "НЕАКТИВНО")
+                Text(m.on ? L("status.on") : L("status.off"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Button {
                 m.toggle()
             } label: {
-                Text(m.busy ? "…" : (m.on ? "ВЫКЛЮЧИТЬ" : "ВКЛЮЧИТЬ"))
+                Text(m.busy ? "…" : (m.on ? L("button.off") : L("button.on")))
                     .font(.system(size: 22, weight: .bold))
                     .frame(width: 190, height: 48)
             }
@@ -203,19 +205,17 @@ struct ContentView: View {
                 if let e = m.error {
                     Text(e).foregroundStyle(.red)
                 } else {
-                    Text(m.on
-                         ? "С закрытой крышкой Mac продолжит работать, дисплей выключится"
-                         : "Обычный режим: сон при закрытии крышки")
+                    Text(m.on ? L("hint.on") : L("hint.off"))
                 }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-            Text("Возможен нагрев — не оставляйте включённым в чехле/сумке")
+            Text(L("warn"))
                 .font(.caption2).foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
             Divider()
-            Toggle("Значок в панели меню", isOn: $showIcon)
+            Toggle(L("toggle.menubar"), isOn: $showIcon)
                 .font(.footnote)
                 .onChange(of: showIcon) { _, _ in
                     (NSApp.delegate as? AppDelegate)?.updateStatusIcon()

@@ -10,6 +10,7 @@
 - **Значок в панели меню** (луна 🌙): клик — показать окно; крестик / Cmd+Q — приложение исчезает, но продолжает работать в фоне
 - Переключатель «Значок в панели меню» прямо в окне
 - Статус и слежение восстанавливаются при перезапуске приложения
+- **Интерфейс на русском, английском или испанском** — язык выбирается автоматически по языку системы
 
 ## Установка
 
@@ -56,6 +57,7 @@ sudo pmset -a disablesleep 0             # вернуть обычный сон 
 - The screen is dimmed via gamma tables; lid state is polled from `AppleClamshellState`; an idle-sleep assertion (`caffeinate`) keeps the system awake; the sleep setting self-heals if macOS resets it
 - Toggle the menu-bar icon in the window; mode and watcher survive app restarts
 
+- UI in Russian, English or Spanish — picked automatically from the system language
 ### Install
 
 Download `OpenSleep.zip` from [Releases](../../releases), unzip and drag `OpenSleep.app` to Applications. First launch: right-click → Open (the app is unsigned). Press **ВКЛЮЧИТЬ** (Enable) and enter your admin password once — that's the last time.
