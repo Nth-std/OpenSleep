@@ -239,13 +239,13 @@ struct ContentView: View {
         VStack(spacing: 14) {
             ZStack {
                 Circle()
-                    .fill(LinearGradient(colors: m.on ? [Color.indigo, Color.cyan] : [Color.gray.opacity(0.55), Color.gray.opacity(0.3)],
+                    .fill(LinearGradient(colors: m.on ? [Color(red: 0.30, green: 0.27, blue: 0.78), Color(red: 0.20, green: 0.78, blue: 0.90)] : [Color.gray.opacity(0.55), Color.gray.opacity(0.3)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 64, height: 64)
-                    .shadow(color: (m.on ? Color.indigo : Color.gray).opacity(0.35), radius: 10, y: 3)
+                    .shadow(color: (m.on ? Color(red: 0.30, green: 0.27, blue: 0.78) : Color.gray).opacity(0.35), radius: 10, y: 3)
                 Image(systemName: m.on ? "moon.fill" : "moon.zzz.fill")
                     .font(.system(size: 30))
-                    .foregroundStyle(.white)
+                    .foregroundColor(.white)
             }
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: m.on)
 
@@ -256,13 +256,13 @@ struct ContentView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill((m.on ? Color.green : Color.gray).opacity(0.14)))
-            .foregroundStyle(m.on ? Color.green : Color.secondary)
+            .foregroundColor(m.on ? Color.green : Color.secondary)
 
             Button {
                 m.toggle()
             } label: {
                 HStack(spacing: 8) {
-                    if m.busy { ProgressView().controlSize(.small).tint(.white) }
+                    if m.busy { ProgressView().controlSize(.small) }
                     Text(m.busy ? "…" : (m.on ? L("button.off") : L("button.on")))
                 }
             }
@@ -272,34 +272,34 @@ struct ContentView: View {
             Group {
                 if let e = m.error {
                     Label(e, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundColor(.red)
                 } else {
                     Text(m.on ? L("hint.on") : L("hint.off"))
                 }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundColor(.secondary)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 6)
 
             Label(L("warn"), systemImage: "thermometer.medium")
-                .font(.caption2).foregroundStyle(.tertiary)
+                .font(.caption2).foregroundColor(.gray)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 8)
 
             HStack(spacing: 8) {
                 Image(systemName: "timer")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundColor(.secondary)
                 if let end = m.timerEnd {
                     Text({ let s = max(0, Int(end.timeIntervalSinceNow)); return String(format: "%d:%02d", s / 60, s % 60) }())
                         .font(.system(.footnote, design: .monospaced)).fontWeight(.semibold)
-                        .foregroundStyle(Color.indigo)
+                        .foregroundColor(Color(red: 0.30, green: 0.27, blue: 0.78))
                     Spacer()
                     Button {
                         m.cancelTimer()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
                     .help(L("cancel"))
@@ -310,8 +310,12 @@ struct ContentView: View {
                         .frame(width: 44)
                         .padding(.vertical, 3)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.12)))
-                        .onSubmit(applyCustomTimer)
-                    Text(L("unit.min")).font(.caption).foregroundStyle(.secondary)
+                    Button(action: applyCustomTimer) {
+                        Image(systemName: "arrow.right.circle.fill")
+                            .font(.footnote).foregroundColor(Color(red: 0.30, green: 0.27, blue: 0.78))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.defaultAction)
                     Spacer()
                     ForEach([15, 30, 60], id: \.self) { mins in
                         Button {
@@ -335,9 +339,9 @@ struct ContentView: View {
             }
             .toggleStyle(.switch)
             .controlSize(.small)
-            .onChange(of: showIcon) { _, _ in
-                (NSApp.delegate as? AppDelegate)?.updateStatusIcon()
-            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            // значок обновляется через KVO на UserDefaults (AppDelegate.observeValue) — работает на всех версиях macOS
         }
         .padding(20)
         .frame(width: 340, height: 495)
@@ -361,7 +365,7 @@ struct GlowButton: ButtonStyle {
             .frame(width: 200, height: 50)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: on ? [Color.red, Color.orange] : [Color.green, Color.teal],
+                    .fill(LinearGradient(colors: on ? [Color.red, Color.orange] : [Color.green, Color(red: 0.18, green: 0.68, blue: 0.64)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
             )
             .shadow(color: (on ? Color.red : Color.green).opacity(configuration.isPressed ? 0.15 : 0.4),

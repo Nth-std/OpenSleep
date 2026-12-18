@@ -10,6 +10,8 @@
 - **Значок в панели меню** (луна 🌙): клик — показать окно; крестик / Cmd+Q — приложение исчезает, но продолжает работать в фоне
 - Переключатель «Значок в панели меню» прямо в окне
 - Статус и слежение восстанавливаются при перезапуске приложения
+- **Универсальный бинарь** (Apple Silicon + Intel), поддерживается macOS 11+
+- **Windows-версия**: [OpenSleep-Windows.zip](../../releases) - то же самое на PowerShell, ничего устанавливать не нужно
 - **Интерфейс на русском, английском или испанском** — язык выбирается автоматически по языку системы
 
 ## Установка
@@ -18,6 +20,12 @@
 2. Распакуйте и перетащите `OpenSleep.app` в «Программы»
 3. При первом запуске: правый клик → «Открыть» (приложение без подписи разработчика)
 4. Нажмите **ВКЛЮЧИТЬ** и введите пароль администратора один раз
+
+### Требования: macOS 11 Big Sur и новее, Apple Silicon и Intel
+
+### Windows
+
+Для Windows есть версия на PowerShell: скачайте `OpenSleep-Windows.zip` из [релиза](../../releases), распакуйте и запустите `OpenSleep.bat` (подробности в [OpenSleep-Windows/README.md](https://github.com/Nth-std/OpenSleep/blob/main/OpenSleep-Windows/README.md)).
 
 ## Сборка из исходников
 
@@ -61,6 +69,12 @@ sudo pmset -a disablesleep 0             # вернуть обычный сон 
 ### Install
 
 Download `OpenSleep.zip` from [Releases](../../releases), unzip and drag `OpenSleep.app` to Applications. First launch: right-click → Open (the app is unsigned). Press **ВКЛЮЧИТЬ** (Enable) and enter your admin password once — that's the last time.
+
+Requires macOS 11 Big Sur or newer, Apple Silicon and Intel are both supported.
+
+### Windows
+
+A Windows version (PowerShell, nothing to install) is also available: grab `OpenSleep-Windows.zip` from [Releases](../../releases) and run `OpenSleep.bat` - see [OpenSleep-Windows/README.md](https://github.com/Nth-std/OpenSleep/blob/main/OpenSleep-Windows/README.md).
 
 ### Build
 

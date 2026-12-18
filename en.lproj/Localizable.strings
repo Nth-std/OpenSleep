@@ -2,9 +2,9 @@
 "status.off" = "INACTIVE";
 "button.on" = "TURN ON";
 "button.off" = "TURN OFF";
-"hint.on" = "With the lid closed, the Mac keeps running and the display turns off";
-"hint.off" = "Normal mode: the Mac sleeps when you close the lid";
-"warn" = "It may get warm — don't leave it on in a case or bag";
+"hint.on" = "Lid closed: Mac keeps running, display off";
+"hint.off" = "Normal mode: sleeps when the lid closes";
+"warn" = "May get hot — don't run it in a bag";
 "toggle.menubar" = "Menu bar icon";
 "error" = "Couldn't set the mode (administrator rights required)";
 "timer" = "Sleep timer";
