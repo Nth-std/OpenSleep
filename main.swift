@@ -185,25 +185,43 @@ struct ContentView: View {
     @AppStorage("showMenuBarIcon") var showIcon = true
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                Circle().fill(m.on ? Color.green : Color.gray).frame(width: 12, height: 12)
-                Text(m.on ? L("status.on") : L("status.off"))
-                    .font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: m.on ? [Color.indigo, Color.cyan] : [Color.gray.opacity(0.55), Color.gray.opacity(0.3)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 64, height: 64)
+                    .shadow(color: (m.on ? Color.indigo : Color.gray).opacity(0.35), radius: 10, y: 3)
+                Image(systemName: m.on ? "moon.fill" : "moon.zzz.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(.white)
             }
+            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: m.on)
+
+            HStack(spacing: 6) {
+                Circle().fill(m.on ? Color.green : Color.gray).frame(width: 8, height: 8)
+                Text(m.on ? L("status.on") : L("status.off"))
+                    .font(.caption).fontWeight(.semibold)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .background(Capsule().fill((m.on ? Color.green : Color.gray).opacity(0.14)))
+            .foregroundStyle(m.on ? Color.green : Color.secondary)
+
             Button {
                 m.toggle()
             } label: {
-                Text(m.busy ? "…" : (m.on ? L("button.off") : L("button.on")))
-                    .font(.system(size: 22, weight: .bold))
-                    .frame(width: 190, height: 48)
+                HStack(spacing: 8) {
+                    if m.busy { ProgressView().controlSize(.small).tint(.white) }
+                    Text(m.busy ? "…" : (m.on ? L("button.off") : L("button.on")))
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .tint(m.on ? .red : .green)
+            .buttonStyle(GlowButton(on: m.on))
             .disabled(m.busy)
+
             Group {
                 if let e = m.error {
-                    Text(e).foregroundStyle(.red)
+                    Label(e, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
                 } else {
                     Text(m.on ? L("hint.on") : L("hint.off"))
                 }
@@ -211,18 +229,48 @@ struct ContentView: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-            Text(L("warn"))
+            .padding(.horizontal, 6)
+
+            Label(L("warn"), systemImage: "thermometer.medium")
                 .font(.caption2).foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
-            Divider()
-            Toggle(L("toggle.menubar"), isOn: $showIcon)
-                .font(.footnote)
-                .onChange(of: showIcon) { _, _ in
-                    (NSApp.delegate as? AppDelegate)?.updateStatusIcon()
-                }
+                .padding(.horizontal, 8)
+
+            Divider().padding(.horizontal, -8)
+
+            Toggle(isOn: $showIcon) {
+                Label(L("toggle.menubar"), systemImage: "menubar.dock.rectangle")
+                    .font(.footnote)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .onChange(of: showIcon) { _, _ in
+                (NSApp.delegate as? AppDelegate)?.updateStatusIcon()
+            }
         }
-        .padding(24)
-        .frame(width: 340, height: 340)
+        .padding(20)
+        .frame(width: 340, height: 460)
+    }
+}
+
+struct GlowButton: ButtonStyle {
+    var on: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 19, weight: .bold))
+            .textCase(.uppercase)
+            .foregroundColor(.white)
+            .frame(width: 200, height: 50)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(LinearGradient(colors: on ? [Color.red, Color.orange] : [Color.green, Color.teal],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .shadow(color: (on ? Color.red : Color.green).opacity(configuration.isPressed ? 0.15 : 0.4),
+                    radius: configuration.isPressed ? 4 : 10, y: 3)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.easeInOut(duration: 0.25), value: on)
     }
 }
 
@@ -247,6 +295,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow(); return true
+    }
+
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         hideAll()
@@ -259,7 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makeWindow() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 340),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 460),
                          styleMask: [.titled, .closable, .miniaturizable],
                          backing: .buffered, defer: false)
         w.title = "OpenSleep"
@@ -271,11 +323,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         showWindow()
     }
 
-    func showWindow() {
+func showWindow() {
         alog("showWindow window=\(window != nil) visible=\(window?.isVisible ?? false)")
-        if window == nil { makeWindow(); return }
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        guard let w = window else { makeWindow(); return }
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        NSApp.setActivationPolicy(.regular)
+        DispatchQueue.main.async {  // окну нужен следующий тик runloop после смены политики (macOS 26)
+            NSApp.activate(ignoringOtherApps: true)
+            w.orderFrontRegardless()
+            w.makeKeyAndOrderFront(nil)
+            self.alog("async show visible=\(w.isVisible) regular=\(NSApp.activationPolicy() == .regular)")
+        }
     }
 
     private func alog(_ s: String) {
@@ -311,7 +369,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func statusClicked() {
         alog("moon clicked")
-        NSApp.setActivationPolicy(.regular)
         showWindow()
     }
 
