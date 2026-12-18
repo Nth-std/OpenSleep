@@ -7,3 +7,8 @@
 "warn" = "It may get warm — don't leave it on in a case or bag";
 "toggle.menubar" = "Menu bar icon";
 "error" = "Couldn't set the mode (administrator rights required)";
+"timer" = "Sleep timer";
+"cancel" = "Cancel";
+"unit.min" = "min";
+"unit.hour" = "h";
+"timer.custom" = "custom";

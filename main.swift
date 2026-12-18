@@ -160,7 +160,56 @@ final class Model: ObservableObject {
     @Published var busy = false
     @Published var error: String?
 
-    init() { on = sleepDisabled() }
+    init() {
+        on = sleepDisabled()
+        if let t = UserDefaults.standard.object(forKey: "timerEnd") as? Date, t > Date() {
+            timerEnd = t; startTicker()   // таймер переживает перезапуск приложения
+        } else {
+            UserDefaults.standard.removeObject(forKey: "timerEnd")
+        }
+    }
+
+    // Таймер: через N минут перевести Mac в обычный сон (даже с закрытой крышкой)
+    @Published var timerEnd: Date?
+    @Published var remaining: TimeInterval = 0
+    private var ticker: Timer?
+
+    func startTimer(minutes: Int) {
+        timerEnd = Date().addingTimeInterval(TimeInterval(minutes * 60))
+        UserDefaults.standard.set(timerEnd, forKey: "timerEnd")
+        startTicker()
+    }
+
+    func cancelTimer() {
+        timerEnd = nil
+        UserDefaults.standard.removeObject(forKey: "timerEnd")
+        ticker?.invalidate(); ticker = nil
+    }
+
+    private func startTicker() {
+        ticker?.invalidate()
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.timerTick() }
+    }
+
+    private func timerTick() {
+        guard let end = timerEnd else { return }
+        remaining = end.timeIntervalSinceNow
+        guard remaining <= 0 else { return }
+        cancelTimer()
+        guard on else { return }
+        busy = true
+        DispatchQueue.global().async {
+            _ = PM.disableMode()               // вернуть обычный сон + убрать caffeinate + вернуть гамму
+            _ = PM.set(0)                       // на всякий случай: сон должен вернуться гарантированно
+            DispatchQueue.main.async {
+                self.busy = false
+                self.on = false
+                // с закрытой крышкой Mac уснёт сам (clamshell); если крышка открыта — усыпим принудительно
+                _ = shell("/usr/bin/pmset sleepnow")
+                _ = shell("/usr/bin/osascript -e 'tell application \"System Events\" to sleep'")
+            }
+        }
+    }
 
     func toggle() {
         busy = true
@@ -168,8 +217,9 @@ final class Model: ObservableObject {
         DispatchQueue.global().async {
             let target = !self.on
             let ok = PM.ensurePasswordless() && (target ? PM.enableMode() : PM.disableMode())
-            DispatchQueue.main.async {
+DispatchQueue.main.async {
                 self.busy = false
+                if !target { self.cancelTimer() }
                 if ok {
                     self.on = target
                 } else {
@@ -183,6 +233,7 @@ final class Model: ObservableObject {
 struct ContentView: View {
     @ObservedObject var m: Model
     @AppStorage("showMenuBarIcon") var showIcon = true
+    @State private var customMin = ""
 
     var body: some View {
         VStack(spacing: 14) {
@@ -236,8 +287,48 @@ struct ContentView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 8)
 
-            Divider().padding(.horizontal, -8)
+            HStack(spacing: 8) {
+                Image(systemName: "timer")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if let end = m.timerEnd {
+                    Text({ let s = max(0, Int(end.timeIntervalSinceNow)); return String(format: "%d:%02d", s / 60, s % 60) }())
+                        .font(.system(.footnote, design: .monospaced)).fontWeight(.semibold)
+                        .foregroundStyle(Color.indigo)
+                    Spacer()
+                    Button {
+                        m.cancelTimer()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(L("cancel"))
+} else {
+                    Spacer()
+                    TextField(L("timer.custom"), text: $customMin)
+                        .font(.caption).multilineTextAlignment(.center)
+                        .frame(width: 44)
+                        .padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.12)))
+                        .onSubmit(applyCustomTimer)
+                    Text(L("unit.min")).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    ForEach([15, 30, 60], id: \.self) { mins in
+                        Button {
+                            if !m.on { m.toggle() }
+                            m.startTimer(minutes: mins)
+                        } label: {
+                            Text(mins >= 60 ? "1 \(L("unit.hour"))" : "\(mins) \(L("unit.min"))")
+                                .font(.caption).fontWeight(.medium)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                    }
+                }
+            }
 
+            Divider().padding(.horizontal, -8)
             Toggle(isOn: $showIcon) {
                 Label(L("toggle.menubar"), systemImage: "menubar.dock.rectangle")
                     .font(.footnote)
@@ -249,7 +340,14 @@ struct ContentView: View {
             }
         }
         .padding(20)
-        .frame(width: 340, height: 460)
+        .frame(width: 340, height: 495)
+    }
+    
+    private func applyCustomTimer() {
+        guard let v = Int(customMin), v > 0 else { return }
+        if !m.on { m.toggle() }
+        m.startTimer(minutes: v)
+        customMin = ""
     }
 }
 
@@ -311,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makeWindow() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 460),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 495),
                          styleMask: [.titled, .closable, .miniaturizable],
                          backing: .buffered, defer: false)
         w.title = "OpenSleep"
