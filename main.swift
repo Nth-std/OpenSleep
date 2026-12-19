@@ -53,6 +53,7 @@ enum PM {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
         p.arguments = ["-si"]
+
         do { try p.run(); caffeinateProc = p } catch { caffeinateProc = nil }
     }
 
@@ -96,8 +97,11 @@ final class LidWatcher {
         return (out.contains(#"AppleClamshellState" = Yes"#),
                 out.contains(#"SleepDisabled" = Yes"#))
     }
+    var lidClosed: Bool { query().closed }
+    private var lastTick = Date()
 
-    private func dlog(_ s: String) {
+
+    func dlog(_ s: String) {
         let line = "\(Date()) \(s)\n"
         if let fh = FileHandle(forWritingAtPath: "/tmp/opensleep.log") {
             fh.seekToEndOfFile(); fh.write(line.data(using: .utf8)!); fh.closeFile()
@@ -109,6 +113,11 @@ final class LidWatcher {
     private func tick() {
         let id = CGMainDisplayID()
         let st = query()
+        let now = Date()
+        if now.timeIntervalSince(lastTick) > 30 {
+            dlog("tick: пауза \(Int(now.timeIntervalSince(lastTick))) с — система будила-силась без нас")
+        }
+        lastTick = now
         if PM.isOn && !st.sleepOff {
             _ = PM.set(1)
             dlog("tick: disablesleep сброшен системой → восстановил")
@@ -128,6 +137,11 @@ final class LidWatcher {
             CGSetDisplayTransferByTable(id, UInt32(max(s.3, 1)), &r, &g, &b)
             saved = nil
             dlog("tick: open → gamma restore")
+            // крышку открыли — человек за компьютером: ночной таймер сна отменяем
+            if let model = (NSApp.delegate as? AppDelegate)?.model, model.timerEnd != nil {
+                model.cancelTimer()
+                dlog("tick: крышка открыта → таймер сна отменён")
+            }
         }
     }
 
@@ -158,6 +172,7 @@ final class LidWatcher {
 final class Model: ObservableObject {
     @Published var on: Bool
     @Published var busy = false
+
     @Published var error: String?
 
     init() {
@@ -196,7 +211,7 @@ final class Model: ObservableObject {
         remaining = end.timeIntervalSinceNow
         guard remaining <= 0 else { return }
         cancelTimer()
-        guard on else { return }
+        guard on else { LidWatcher.shared.dlog("timer fired, но режим выключен — тихо отменён"); return }
         busy = true
         DispatchQueue.global().async {
             _ = PM.disableMode()               // вернуть обычный сон + убрать caffeinate + вернуть гамму
@@ -204,9 +219,12 @@ final class Model: ObservableObject {
             DispatchQueue.main.async {
                 self.busy = false
                 self.on = false
-                // с закрытой крышкой Mac уснёт сам (clamshell); если крышка открыта — усыпим принудительно
-                _ = shell("/usr/bin/pmset sleepnow")
-                _ = shell("/usr/bin/osascript -e 'tell application \"System Events\" to sleep'")
+                let closed = LidWatcher.shared.lidClosed
+                LidWatcher.shared.dlog("timer fired → режим выключен, крышка \(closed ? "закрыта → усыпляю" : "открыта → НЕ усыпаю")")
+                if closed {  // спим только если крышка закрыта — как в сценарии таймера
+                    _ = shell("/usr/bin/pmset sleepnow")
+                    _ = shell("/usr/bin/osascript -e 'tell application \"System Events\" to sleep'")
+                }
             }
         }
     }
