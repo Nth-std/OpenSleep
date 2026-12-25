@@ -25,7 +25,7 @@
 
 ### Windows
 
-Для Windows есть версия на PowerShell: скачайте `OpenSleep-Windows.zip` из [релиза](../../releases), распакуйте и запустите `OpenSleep.bat` (подробности в [OpenSleep-Windows/README.md](https://github.com/Nth-std/OpenSleep/blob/main/OpenSleep-Windows/README.md)).
+Для Windows есть графическая версия (WPF, `.exe` — ничего ставить не нужно): скачайте `OpenSleep-Windows.zip` из [релиза](../../releases), распакуйте и запустите `OpenSleep.exe` (подробности в [OpenSleep-Windows/README.md](https://github.com/Nth-std/OpenSleep/blob/main/OpenSleep-Windows/README.md)).
 
 ## Сборка из исходников
 
@@ -74,7 +74,7 @@ Requires macOS 11 Big Sur or newer, Apple Silicon and Intel are both supported.
 
 ### Windows
 
-A Windows version (PowerShell, nothing to install) is also available: grab `OpenSleep-Windows.zip` from [Releases](../../releases) and run `OpenSleep.bat` - see [OpenSleep-Windows/README.md](https://github.com/Nth-std/OpenSleep/blob/main/OpenSleep-Windows/README.md).
+A Windows GUI version is also available (WPF, a standalone `.exe` - nothing to install): grab `OpenSleep-Windows.zip` from [Releases](../../releases), unzip and run `OpenSleep.exe` - see [OpenSleep-Windows/README.md](https://github.com/Nth-std/OpenSleep/blob/main/OpenSleep-Windows/README.md) for details.
 
 ### Build
 

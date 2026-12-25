@@ -5,3 +5,5 @@ moon64.png
 *.zip
 .DS_Store
 .tokemy/
+bin/
+obj/

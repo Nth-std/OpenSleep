@@ -1,72 +1,81 @@
 # OpenSleep для Windows
 
-Одна кнопка: **ноутбук не засыпает даже с закрытой крышкой**. Плюс таймер: ставишь, например, 20 минут — закрываешь крышку — через 20 минут ноутбук сам уходит в сон.
-
-Язык интерфейса подхватывается автоматически: русский / English / Español.
+Графическое приложение (WPF, .NET Framework 4.0) — `.exe` запускается на любом Windows 10/11 без установки чего-либо.
 
 ## Запуск
 
-1. Скачайте `OpenSleep-Windows.zip` из [релиза](../../releases) и распакуйте
-2. Двойной клик по **`OpenSleep.bat`**
-3. Согласитесь на запрос администратора (UAC) — он нужен, чтобы поменять действие крышки (один раз на каждый запуск)
-4. Нажмите **ВКЛЮЧИТЬ** — теперь крышку можно закрыть
+1. Скачайте `OpenSleep-Windows.zip` из последнего [релиза](../../releases)
+2. Распакуйте и запустите `OpenSleep.exe`
+3. Windows SmartScreen: «Подробнее» → «Выполнить в любом случае» (приложение без подписи)
+4. Нажмите **ВКЛЮЧИТЬ** — крышка закрылась, ноутбук продолжает работать, экран выключается
+5. Таймер: 15/30/60 минут или своё число (1–720), после отсчёта ноутбук уйдёт в сон
+
+Обычное окно с системными кнопками «Свернуть» и «Закрыть». При закрытии окна режим автоматически выключается и настройки крышки восстанавливаются.
 
 ## Как это работает
 
-| Задача | Механизм |
-|---|---|
-| Не спать с закрытой крышкой | `powercfg`: действие крышки «Действие не требуется» (LIDACTION 0) |
-| Не засыпать по бездействию | Win32 `SetThreadExecutionState` (ES_CONTINUOUS + ES_SYSTEM_REQUIRED) |
-| Таймер | Обратный отсчёт в окне; по истечении — возврат настроек и сон (`SetSuspendState`) |
-| Отмена таймера | ✕ рядом с обратным отсчётом |
-
-При закрытии окна приложение возвращает стандартное поведение (сон при закрытии крышки).
+- `PowerWriteAC/DCValueIndex` (powrprof.dll): действие при закрытии крышки → «Действие не требуется» (0), при выключении возвращает прежнее значение (1 — сон)
+- `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`: отмена сна по бездействию
+- `SetSuspendState(false, false, false)`: сон по таймеру
+- При закрытии окна / завершении процесса всё восстанавливается автоматически
 
 ## Требования
 
-- Windows 10 / 11 (x64), PowerShell 5.1 (встроен)
-- Устанавливать ничего не нужно — скрипт работает «как есть»
+- Windows 10/11 (x64), .NET Framework 4.x — уже есть в системе
+- Права администратора не нужны (в отличие от версии на PowerShell)
 
-## Удаление
+## Сборка из исходников
 
-Просто не запускайте скрипт (и удалите папку). Постоянных изменений в системе нет: настройки питания возвращаются при выключении режима или закрытии окна.
+Нужен [.NET SDK](https://dotnet.microsoft.com/download):
+
+```sh
+dotnet build -c Release
+```
+
+Готовый `OpenSleep.exe` появится в `bin/Release/net40/`.
 
 ## ⚠️ Внимание
 
-С закрытой крышкой ноутбук охлаждается хуже. Не оставляйте включённое приложение надолго, если ноутбук лежит в сумке или на мягкой поверхности.
-
----
+При включённом режиме с закрытой крышкой ноутбук продолжает работать и **греется** — не оставляйте его в сумке или под подушкой.
 
 ## English
 
-One button: **the laptop won't sleep even with the lid closed**. Plus a timer: set e.g. 20 minutes, close the lid — after 20 minutes the laptop goes to sleep by itself. UI language follows Windows (RU/EN/ES).
+# OpenSleep for Windows
+
+A WPF GUI app (.NET Framework 4.0) — the `.exe` runs on any Windows 10/11 with nothing to install.
 
 ### Run
 
-1. Download `OpenSleep-Windows.zip` from [Releases](../../releases) and unzip
-2. Double-click **`OpenSleep.bat`**
-3. Accept the administrator (UAC) prompt — it is required to change the lid-close action (once per run)
-4. Press **TURN ON** — now you can close the lid
+1. Download `OpenSleep-Windows.zip` from [Releases](../../releases)
+2. Unzip and run `OpenSleep.exe`
+3. SmartScreen: «More info» → «Run anyway» (the app is unsigned)
+4. Press the toggle — you can now close the lid, the laptop keeps running with the display off
+5. Timer: 15/30/60-minute presets or a custom value (1–720); when it ends the laptop goes to sleep
+
+A normal window with native Minimize and Close buttons. Closing the window always disables the mode and restores lid settings.
 
 ### How it works
 
-| Goal | Mechanism |
-|---|---|
-| No sleep with lid closed | `powercfg`: lid action = "Do nothing" (LIDACTION 0) |
-| No idle sleep | Win32 `SetThreadExecutionState` (ES_CONTINUOUS + ES_SYSTEM_REQUIRED) |
-| Timer | In-window countdown; on expiry restores settings and suspends (`SetSuspendState`) |
-| Cancel timer | ✕ next to the countdown |
-
-Closing the window restores the default lid behaviour.
+- `PowerWriteAC/DCValueIndex` (powrprof.dll): lid-close action → «Do nothing» (0), restored to the previous value (1 — sleep) on disable
+- `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`: no idle sleep
+- `SetSuspendState(false, false, false)`: timer-triggered sleep
+- Everything is restored automatically when the window closes / the process exits
 
 ### Requirements
 
-Windows 10 / 11 (x64) with built-in PowerShell 5.1. Nothing to install.
+- Windows 10/11 (x64), .NET Framework 4.x — already included in the OS
+- No admin rights required (unlike the old PowerShell version)
 
-### Uninstall
+### Build
 
-Just stop running the script (and delete the folder). No persistent changes: power settings are restored when you turn the mode off or close the window.
+Install the [.NET SDK](https://dotnet.microsoft.com/download), then:
 
-⚠️ A closed lid traps heat — don't leave the laptop running in a bag or on a soft surface.
+```sh
+dotnet build -c Release
+```
 
-> Note: the Windows version is new and tested only by static review — if something misbehaves, [open an issue](../../issues).
+The built `OpenSleep.exe` lands in `bin/Release/net40/`.
+
+### ⚠️ Warning
+
+With the mode on and the lid closed the laptop keeps running and **gets hot** — never leave it in a bag or under a blanket.

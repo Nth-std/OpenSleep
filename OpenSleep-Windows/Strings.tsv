@@ -1,0 +1,21 @@
+on	Включить	Activar	Turn on
+off	Выключить	Desactivar	Turn off
+act	Режим активен	Modo activo	Mode active
+inact	Режим выключен	Modo inactivo	Mode off
+hintOn	Ноутбук продолжит работать\nдаже с закрытой крышкой	El portátil sigue funcionando con la tapa cerrada	Your laptop stays awake even with the lid closed
+hintOff	Включите режим, чтобы ноутбук не засыпал\nпри закрытии крышки и бездействии	Activa el modo para evitar la suspensión por inactividad o al cerrar la tapa	Turn on to prevent sleep when idle or when you close the lid
+warn	Не оставляйте работающий ноутбук в сумке	No guardes el portátil encendido en una bolsa	Keep your running laptop out of your bag
+timer	Таймер сна	Temporizador	Sleep timer
+min	мин	min	min
+custom	Свои минуты	Minutos	Custom minutes
+cancel	Отменить таймер	Cancelar temporizador	Cancel timer
+err	Не удалось изменить настройки питания. Проверьте текущую схему питания.	No se pudo cambiar la configuración de energía	Could not change power settings
+sleepError	Windows не удалось перевести компьютер в сон.	Windows no pudo suspender el equipo.	Windows could not suspend your computer.
+lidNote	После выключения вернутся настройки крышки	Al desactivar se restauran los ajustes de la tapa	Turning off restores your previous lid settings
+note	По таймеру ноутбук уснёт даже с открытой крышкой	El equipo se suspenderá incluso con la tapa abierta	The timer puts your laptop to sleep even with the lid open
+range	Введите от 1 до 720 минут	Introduce entre 1 y 720 minutos	Enter 1 to 720 minutes
+close	Закрыть	Cerrar	Close
+minimize	Свернуть	Minimizar	Minimize
+expand	На весь экран / в окно (F11)	Pantalla completa / ventana (F11)	Full screen / window (F11)
+help	Справка	Ayuda	Help
+about	Зелёная кнопка вверху переключает размер окна. F11 переключает полноэкранный режим, Esc возвращает окно.\n\nТаймер включает режим и переводит компьютер в сон по окончании отсчёта. Отмена останавливает только таймер.\n\nЗакройте окно или выключите режим, чтобы вернуть прежние настройки крышки.	F11 cambia la vista. Esc sale de pantalla completa.\n\nEl temporizador activa el modo y suspende el equipo al terminar. Cancelar solo detiene la cuenta atrás. Desactiva el modo o cierra la ventana para restaurar los ajustes de la tapa.	F11 toggles full screen. Esc returns to windowed mode.\n\nThe timer activates the mode and puts your computer to sleep when it ends. Cancel stops only the countdown. Turn off or close the window to restore your original lid settings.
