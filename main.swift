@@ -87,6 +87,8 @@ final class LidWatcher {
     static let shared = LidWatcher()
     private var timer: DispatchSourceTimer?
     private var saved: ([CGGammaValue], [CGGammaValue], [CGGammaValue], Int)?
+    private var savedBrightness: Float?
+    private var dimmed = false
 
     private init() {
         dlog("init: gamma watcher ready")
@@ -131,12 +133,22 @@ final class LidWatcher {
             var z = [CGGammaValue](repeating: 0.002, count: 256)
             CGSetDisplayTransferByTable(id, 256, &z, &z, &z)
             saved = (r, g, b, Int(cnt))
-            dlog("tick: closed → gamma off (n=\(cnt))")
+            if savedBrightness == nil {
+                if let cur = Brightness.get(id), cur > 0.005 { savedBrightness = cur }
+            }
+            _ = Brightness.set(id, 0)
+            dimmed = true
+            dlog("tick: closed → gamma off + подсветка в 0")
         } else if let s = saved {
             var r = s.0, g = s.1, b = s.2
             CGSetDisplayTransferByTable(id, UInt32(max(s.3, 1)), &r, &g, &b)
             saved = nil
-            dlog("tick: open → gamma restore")
+            if dimmed {
+                _ = Brightness.set(id, savedBrightness ?? 0.75)
+                savedBrightness = nil
+                dimmed = false
+            }
+            dlog("tick: open → gamma restore + подсветка назад")
             // крышку открыли — человек за компьютером: ночной таймер сна отменяем
             if let model = (NSApp.delegate as? AppDelegate)?.model, model.timerEnd != nil {
                 model.cancelTimer()
@@ -160,6 +172,12 @@ final class LidWatcher {
         dlog("stop")
         timer?.cancel()
         timer = nil
+        if dimmed {
+            _ = Brightness.set(CGMainDisplayID(), savedBrightness ?? 0.75)
+            savedBrightness = nil
+            dimmed = false
+            dlog("stop: подсветка restored")
+        }
         if let s = saved {
             var r = s.0, g = s.1, b = s.2
             CGSetDisplayTransferByTable(CGMainDisplayID(), UInt32(max(s.3, 1)), &r, &g, &b)

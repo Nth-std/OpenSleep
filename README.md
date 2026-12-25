@@ -5,7 +5,7 @@
 ## Возможности
 
 - **Одна кнопка ВКЛ/ВЫКЛ** — режим «не спать с закрытой крышкой»
-- **Экран гаснет** при закрытии крышки (через гамма-коррекцию, без системной блокировки) и яркость возвращается при открытии
+- **Экран гаснет** при закрытии крышки: гамма-коррекция + подсветка панели уходит в настоящий ноль (без синего свечения на не-Mini-LED матрицах), при открытии всё возвращается
 - **Без пароля**: при первом включении один раз вводится пароль, дальше — молча (правило NOPASSWD только для нужных команд `pmset`)
 - **Значок в панели меню** (луна 🌙): клик — показать окно; крестик / Cmd+Q — приложение исчезает, но продолжает работать в фоне
 - Переключатель «Значок в панели меню» прямо в окне
@@ -62,7 +62,7 @@ sudo pmset -a disablesleep 0             # вернуть обычный сон 
 
 - One ON/OFF button; moon icon in the menu bar — click to show the window, ✕ / Cmd+Q hides the app while it keeps working in the background
 - No password needed after the first one (a NOPASSWD rule scoped to `pmset` is installed once)
-- The screen is dimmed via gamma tables; lid state is polled from `AppleClamshellState`; an idle-sleep assertion (`caffeinate`) keeps the system awake; the sleep setting self-heals if macOS resets it
+- The screen goes truly dark on lid close: gamma tables + the panel backlight is set to zero (no glow on non-mini-LED displays); lid state is polled from `AppleClamshellState`; an idle-sleep assertion (`caffeinate`) keeps the system awake; the sleep setting self-heals if macOS resets it
 - Toggle the menu-bar icon in the window; mode and watcher survive app restarts
 
 - UI in Russian, English or Spanish — picked automatically from the system language
