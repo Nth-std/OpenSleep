@@ -3,25 +3,30 @@ import Darwin
 
 // Реальная яркость панели через приватный DisplayServices: гасим подсветку, а не только контент.
 // Кэш агента стартует с 0 — значение пользователя читается только если оно было задано через этот же API.
-// Символы резолвим на каждый вызов: static-состояние + фоновые очереди = гонка инициализации (креш 1.7.0).
+// ВАЖНО: без static-состояния и optional-кортежей — Swift-кодогенерация в таких связках
+// ставит brk-ловушку на успешный путь (креши 1.7.0/1.7.1).
 enum Brightness {
-    private static func syms() -> (get: (UInt32, UnsafeMutablePointer<Float>) -> Int32, set: (UInt32, Float) -> Int32)? {
-        typealias GetT = (UInt32, UnsafeMutablePointer<Float>) -> Int32
-        typealias SetT = (UInt32, Float) -> Int32
-        guard let h = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
-              let g = dlsym(h, "DisplayServicesGetBrightness"), let s = dlsym(h, "DisplayServicesSetBrightness") else { return nil }
-        return (unsafeBitCast(g, to: GetT.self), unsafeBitCast(s, to: SetT.self))
+    private static let path = "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"
+    private typealias GetT = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+    private typealias SetT = @convention(c) (UInt32, Float) -> Int32
+
+    private static func callGet(_ id: UInt32) -> Float? {
+        guard let h = dlopen(path, RTLD_LAZY), let g = dlsym(h, "DisplayServicesGetBrightness") else { return nil }
+        var v: Float = -1
+        return unsafeBitCast(g, to: GetT.self)(id, &v) == 0 && v >= 0.0 && v <= 1.0 ? v : nil
+    }
+
+    private static func callSet(_ id: UInt32, _ val: Float) -> Bool {
+        guard let h = dlopen(path, RTLD_LAZY), let s = dlsym(h, "DisplayServicesSetBrightness") else { return false }
+        return unsafeBitCast(s, to: SetT.self)(id, val) == 0
     }
 
     static func get(_ id: CGDirectDisplayID) -> Float? {
-        guard let f = syms()?.get else { return nil }
-        var v: Float = -1
-        return f(id, &v) == 0 && v >= 0.0 && v <= 1.0 ? v : nil
+        callGet(id)
     }
 
     @discardableResult
     static func set(_ id: CGDirectDisplayID, _ v: Float) -> Bool {
-        guard let f = syms()?.set else { return false }
-        return f(id, v) == 0
+        callSet(id, v)
     }
 }
