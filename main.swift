@@ -86,6 +86,7 @@ enum PM {
 final class LidWatcher {
     static let shared = LidWatcher()
     private var timer: DispatchSourceTimer?
+    private let q = DispatchQueue(label: "OpenSleep.watcher")
     private var saved: ([CGGammaValue], [CGGammaValue], [CGGammaValue], Int)?
     private var savedBrightness: Float?
     private var dimmed = false
@@ -161,7 +162,7 @@ final class LidWatcher {
         dlog("start")
         guard timer == nil else { return }
         tick()
-        let t = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+        let t = DispatchSource.makeTimerSource(queue: q)
         t.schedule(deadline: .now() + 2, repeating: 2)
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
@@ -172,17 +173,19 @@ final class LidWatcher {
         dlog("stop")
         timer?.cancel()
         timer = nil
-        if dimmed {
-            _ = Brightness.set(CGMainDisplayID(), savedBrightness ?? 0.75)
-            savedBrightness = nil
-            dimmed = false
-            dlog("stop: подсветка restored")
-        }
-        if let s = saved {
-            var r = s.0, g = s.1, b = s.2
-            CGSetDisplayTransferByTable(CGMainDisplayID(), UInt32(max(s.3, 1)), &r, &g, &b)
-            saved = nil
-            dlog("stop: gamma restore")
+        q.sync {
+            if dimmed {
+                _ = Brightness.set(CGMainDisplayID(), savedBrightness ?? 0.75)
+                savedBrightness = nil
+                dimmed = false
+                dlog("stop: подсветка restored")
+            }
+            if let s = saved {
+                var r = s.0, g = s.1, b = s.2
+                CGSetDisplayTransferByTable(CGMainDisplayID(), UInt32(max(s.3, 1)), &r, &g, &b)
+                saved = nil
+                dlog("stop: gamma restore")
+            }
         }
     }
 }
