@@ -1,6 +1,6 @@
 # OpenSleep [Ru/En]
 
-Простое macOS-приложение с одной кнопкой: **Mac не уходит в сон даже с закрытой крышкой**, а экран просто гаснет — без блокировки и без пароля при каждом включении.
+Простое приложение для **macOS и Windows** с одной кнопкой: **ноутбук не уходит в сон даже с закрытой крышкой**, а экран просто гаснет — без блокировки и без пароля при каждом включении.
 
 ## Возможности
 
@@ -11,7 +11,7 @@
 - Переключатель «Значок в панели меню» прямо в окне
 - Статус и слежение восстанавливаются при перезапуске приложения
 - **Универсальный бинарь** (Apple Silicon + Intel), поддерживается macOS 11+
-- **Windows-версия**: [OpenSleep-Windows.zip](../../releases) - то же самое на PowerShell, ничего устанавливать не нужно
+- **Windows-версия** (WPF): [OpenSleep-Windows.zip](../../releases) — то же самое: обычное окно, таймер сна, `.exe` запускается без установки чего-либо (подробности в [OpenSleep-Windows/README.md](OpenSleep-Windows/README.md))
 - **Интерфейс на русском, английском или испанском** — язык выбирается автоматически по языку системы
 
 ## Установка
@@ -58,7 +58,7 @@ sudo pmset -a disablesleep 0             # вернуть обычный сон 
 
 ## English
 
-**OpenSleep** — one button: your Mac won't sleep even with the lid closed, the screen just dims (no lock screen), and brightness returns when you open it.
+**OpenSleep** — one button for **macOS and Windows**: your laptop won't sleep even with the lid closed, the screen just dims (no lock screen), and brightness returns when you open it.
 
 - One ON/OFF button; moon icon in the menu bar — click to show the window, ✕ / Cmd+Q hides the app while it keeps working in the background
 - No password needed after the first one (a NOPASSWD rule scoped to `pmset` is installed once)
@@ -66,6 +66,7 @@ sudo pmset -a disablesleep 0             # вернуть обычный сон 
 - Toggle the menu-bar icon in the window; mode and watcher survive app restarts
 
 - UI in Russian, English or Spanish — picked automatically from the system language
+- Windows version (WPF): [OpenSleep-Windows.zip](../../releases) — the same thing: a plain window with a sleep timer, a standalone `.exe` with nothing to install (see [OpenSleep-Windows/README.md](OpenSleep-Windows/README.md))
 ### Install
 
 Download `OpenSleep.zip` from [Releases](../../releases), unzip and drag `OpenSleep.app` to Applications. First launch: right-click → Open (the app is unsigned). Press **ВКЛЮЧИТЬ** (Enable) and enter your admin password once — that's the last time.
